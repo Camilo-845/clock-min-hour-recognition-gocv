@@ -16,7 +16,7 @@ import (
 func main() {
 	imgFolerPath := os.Args[1]
 
-	selectedImg := 50
+	selectedImg := 40
 	t1 := time.Now()
 	filesPaths := listFiles(imgFolerPath, "*.png")
 	var imgs []gocv.Mat
@@ -30,7 +30,7 @@ func main() {
 	t4 := time.Now()
 	substractImage := imgSubsraction(imgs[selectedImg], avgImage)
 	t5 := time.Now()
-	centerRemoved := removeCenter(substractImage, 40)
+	centerRemoved := removeCenter(substractImage, 80)
 	// imgs = []gocv.Mat{}
 	t6 := time.Now()
 	umralizedImg := umbralize(centerRemoved, 50, 255)
@@ -45,12 +45,15 @@ func main() {
 		areaMarkImg = markArea(areaMarkImg, area)
 		degree := getDegreesByArea(area)
 		var time int
-		if i == 0 {
-			time = degreesToHour(degree)
-		} else {
+		var unit string
+		if length > 2000 {
 			time = degreesToMin(degree)
+			unit = "min"
+		} else {
+			time = degreesToHour(degree)
+			unit = "hour"
 		}
-		fmt.Printf("Area %d: Len: %d | First: %v | Last: %v | degrees: %v | time: %v\n", i, length, firstEl, lastEl, degree, time)
+		fmt.Printf("Area %d: Len: %d | First: %v | Last: %v | degrees: %v | time: %v (%s)\n", i, length, firstEl, lastEl, degree, time, unit)
 	}
 
 	fmt.Printf("listado:  %v\n", t2.Sub(t1))
@@ -238,6 +241,7 @@ func findOnionAreas(img gocv.Mat, minDepth int, maxDepth int) []*list.List {
 	}
 
 	cx, cy := cols/2, rows/2
+	centerCoord := [2]int{cx, cy}
 	offset := minDim / 2
 
 	for offset > 0 {
@@ -285,6 +289,7 @@ func findOnionAreas(img gocv.Mat, minDepth int, maxDepth int) []*list.List {
 					}
 				}
 				if areaList.Len() >= minDepth {
+					areaList.PushBack(centerCoord)
 					areas = append(areas, areaList)
 				}
 			}
@@ -323,18 +328,15 @@ func getDegreesByArea(area *list.List) float64 {
 	dx := float64(firstEl[0] - lastEl[0])
 	dy := float64(firstEl[1] - lastEl[1])
 
-	angleRad := math.Atan2(dy, dx)
-	angleDeg := angleRad * (180.0 / math.Pi)
+	angleRad := math.Atan2(dx, -dy)
 
-	clockDeg := 90.0 - angleDeg
-	for clockDeg < 0 {
-		clockDeg += 360.0
-	}
-	for clockDeg >= 360 {
-		clockDeg -= 360.0
+	degrees := angleRad * (180.0 / math.Pi)
+
+	if degrees < 0 {
+		degrees += 360
 	}
 
-	return clockDeg
+	return degrees
 }
 
 func markArea(img gocv.Mat, area *list.List) gocv.Mat {
